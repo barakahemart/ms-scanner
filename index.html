@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f0f14">
+<title>MS Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'DM Sans', sans-serif; background: #0f0f14; color: #e8e8f0; min-height: 100vh; max-width: 480px; margin: 0 auto; overflow-x: hidden; }
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+  /* Screens */
+  .screen { display: none; min-height: 100vh; flex-direction: column; animation: fadeUp 0.3s ease; }
+  .screen.active { display: flex; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Buttons */
+  .btn { cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; transition: transform 0.1s, opacity 0.1s; }
+  .btn:active { transform: scale(0.94); opacity: 0.85; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px); background: #22c55e; color: #fff; padding: 10px 24px; border-radius: 30px; font-size: 13px; font-weight: 600; z-index: 9999; opacity: 0; transition: all 0.3s; white-space: nowrap; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.error { background: #e53e3e; }
+
+  /* Flash */
+  #flash { position: fixed; inset: 0; background: white; opacity: 0; pointer-events: none; z-index: 9998; transition: opacity 0.15s; }
+  #flash.on { opacity: 1; }
+
+  /* ===== HOME ===== */
+  .home-header { padding: 52px 24px 24px; background: linear-gradient(160deg, #1a1a2e 0%, #0f0f14 100%); }
+  .app-logo { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .app-icon { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #6c63ff, #e040fb); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .app-name { font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: #fff; }
+  .app-by { font-size: 10px; color: #6c63ff; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; }
+  .app-tagline { color: #7a7a9a; font-size: 13px; margin-top: 6px; }
+
+  .home-body { padding: 20px 20px 80px; flex: 1; overflow-y: auto; }
+
+  .scan-btn-main { width: 100%; padding: 20px; background: linear-gradient(135deg, #6c63ff 0%, #e040fb 100%); border-radius: 18px; display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .scan-btn-main .icon-box { width: 54px; height: 54px; border-radius: 14px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .scan-btn-main .title { color: #fff; font-weight: 700; font-size: 17px; text-align: left; }
+  .scan-btn-main .sub { color: rgba(255,255,255,0.7); font-size: 12px; }
+  .scan-btn-main .arrow { margin-left: auto; color: rgba(255,255,255,0.6); font-size: 22px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 24px; }
+  .mini-card { padding: 18px 16px; background: #1e1e30; border: 1px solid #2a2a3e; border-radius: 16px; text-align: left; }
+  .mini-card .icon { font-size: 24px; margin-bottom: 8px; }
+  .mini-card .title { color: #e0e0f0; font-weight: 600; font-size: 14px; }
+  .mini-card .sub { color: #5a5a7a; font-size: 11px; margin-top: 2px; }
+
+  .section-label { font-size: 11px; color: #6060a0; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .section-label a { color: #6c63ff; text-decoration: none; font-size: 12px; }
+
+  .recent-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+  .recent-thumb { flex-shrink: 0; width: 80px; cursor: pointer; }
+  .recent-thumb img { width: 80px; height: 100px; object-fit: cover; border-radius: 10px; border: 2px solid #2a2a3e; display: block; }
+  .recent-thumb span { font-size: 10px; color: #5a5a7a; display: block; margin-top: 4px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* ===== CAMERA ===== */
+  #screen-camera { background: #000; position: relative; }
+  #video { width: 100%; height: 100vh; object-fit: cover; display: block; }
+  .cam-top { position: absolute; top: 0; left: 0; right: 0; padding: 16px 20px; display: flex; align-items: center; gap: 12px; background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent); z-index: 10; }
+  .back-btn { width: 38px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px; }
+  .cam-title { color: #fff; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+  .viewfinder { position: absolute; inset: 60px 24px 110px; pointer-events: none; }
+  .vf-corner { position: absolute; width: 26px; height: 26px; }
+  .vf-tl { top: 0; left: 0; border-top: 3px solid #6c63ff; border-left: 3px solid #6c63ff; border-radius: 2px 0 0 0; }
+  .vf-tr { top: 0; right: 0; border-top: 3px solid #6c63ff; border-right: 3px solid #6c63ff; border-radius: 0 2px 0 0; }
+  .vf-bl { bottom: 0; left: 0; border-bottom: 3px solid #6c63ff; border-left: 3px solid #6c63ff; border-radius: 0 0 0 2px; }
+  .vf-br { bottom: 0; right: 0; border-bottom: 3px solid #6c63ff; border-right: 3px solid #6c63ff; border-radius: 0 0 2px 0; }
+  .vf-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: rgba(255,255,255,0.5); font-size: 11px; background: rgba(0,0,0,0.4); padding: 4px 14px; border-radius: 20px; white-space: nowrap; }
+  .cam-controls { position: absolute; bottom: 0; left: 0; right: 0; padding: 20px 40px 44px; background: linear-gradient(to top, rgba(0,0,0,0.85), transparent); display: flex; align-items: center; justify-content: space-between; }
+  .cam-side-btn { width: 50px; height: 50px; border-radius: 14px; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .shutter { width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; }
+  .shutter-inner { width: 58px; height: 58px; border-radius: 50%; background: #6c63ff; transition: background 0.2s; }
+  .shutter.disabled .shutter-inner { background: #555; }
+
+  /* ===== PREVIEW ===== */
+  #screen-preview { background: #0f0f14; }
+  .preview-header { padding: 16px 20px; display: flex; align-items: center; gap: 12px; background: #1a1a2e; border-bottom: 1px solid #2a2a3e; flex-shrink: 0; }
+  .preview-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 16px; }
+  .preview-img-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 20px; background: #0a0a10; }
+  #preview-img { max-width: 100%; max-height: 340px; display: block; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+
+  .filter-section { padding: 12px 16px; flex-shrink: 0; }
+  .filter-label { font-size: 11px; color: #6060a0; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px; }
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-chip { flex-shrink: 0; padding: 8px 14px; border-radius: 20px; border: 2px solid #2a2a3e; background: #1a1a2e; color: #8080a0; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+  .filter-chip.active { border-color: #6c63ff; background: rgba(108,99,255,0.15); color: #6c63ff; }
+
+  .adjust-section { padding: 0 16px 14px; flex-shrink: 0; }
+  .adjust-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .adjust-card { background: #1a1a2e; border-radius: 12px; padding: 12px 14px; border: 1px solid #2a2a3e; }
+  .adjust-top { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .adjust-name { font-size: 11px; color: #8080a0; font-weight: 600; }
+  .adjust-val { font-size: 11px; color: #6c63ff; font-weight: 700; }
+  input[type=range] { width: 100%; accent-color: #6c63ff; }
+
+  .export-section { padding: 0 16px 32px; flex-shrink: 0; }
+  .export-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .export-btn { padding: 14px; border-radius: 14px; font-weight: 700; font-size: 14px; font-family: 'DM Sans', sans-serif; }
+  .btn-jpeg { background: #1e2a3a; border: 2px solid #2a5a8a; color: #5bb8ff; }
+  .btn-pdf  { background: #1e2a1a; border: 2px solid #2a5a2a; color: #5be05b; }
+  .btn-save { width: 100%; padding: 16px; background: linear-gradient(135deg, #6c63ff, #e040fb); border-radius: 14px; color: #fff; font-weight: 700; font-size: 15px; font-family: 'DM Sans', sans-serif; margin-bottom: 10px; }
+  .btn-retake { width: 100%; padding: 12px; background: transparent; border: 1px solid #2a2a3e; border-radius: 14px; color: #6060a0; font-weight: 600; font-size: 13px; font-family: 'DM Sans', sans-serif; }
+
+  /* ===== DOCS ===== */
+  #screen-docs { background: #0f0f14; }
+  .docs-header { padding: 52px 20px 20px; background: #1a1a2e; border-bottom: 1px solid #2a2a3e; flex-shrink: 0; }
+  .docs-title-row { display: flex; align-items: center; gap: 12px; }
+  .docs-count { margin-left: auto; background: rgba(108,99,255,0.15); color: #6c63ff; border-radius: 20px; padding: 3px 12px; font-size: 12px; font-weight: 700; }
+  .docs-list { flex: 1; padding: 14px 14px 90px; overflow-y: auto; }
+  .doc-card { background: #1a1a2e; border-radius: 14px; border: 1px solid #2a2a3e; padding: 12px; display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+  .doc-thumb { width: 56px; height: 72px; border-radius: 8px; overflow: hidden; flex-shrink: 0; border: 1px solid #2a2a3e; }
+  .doc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .doc-info { flex: 1; overflow: hidden; }
+  .doc-name { font-weight: 600; font-size: 14px; color: #e0e0f0; margin-bottom: 3px; }
+  .doc-date { font-size: 11px; color: #5a5a7a; }
+  .doc-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .doc-action-btn { padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+  .btn-dl-jpeg { background: #1e2a3a; border: 1px solid #2a5a8a; color: #5bb8ff; }
+  .btn-dl-pdf  { background: #1e2a1a; border: 1px solid #2a5a2a; color: #5be05b; }
+  .btn-dl-edit { background: #252535; border: 1px solid #3a3a5a; color: #8080b0; }
+  .doc-del { width: 32px; height: 32px; border-radius: 8px; background: #2a1a1a; border: 1px solid #4a2a2a; color: #e05555; font-size: 14px; flex-shrink: 0; }
+  .empty-state { text-align: center; padding: 80px 20px; }
+  .empty-state .emoji { font-size: 52px; margin-bottom: 16px; }
+  .empty-state .msg { color: #505070; font-size: 15px; font-weight: 500; }
+  .empty-state .sub { color: #3a3a58; font-size: 12px; margin-top: 6px; }
+  .empty-state .start-btn { margin-top: 22px; padding: 13px 30px; background: linear-gradient(135deg, #6c63ff, #e040fb); border-radius: 12px; color: #fff; font-weight: 700; font-size: 14px; font-family: 'DM Sans', sans-serif; }
+
+  .fab { position: fixed; bottom: 28px; right: 24px; width: 60px; height: 60px; border-radius: 18px; background: linear-gradient(135deg, #6c63ff, #e040fb); border: none; font-size: 28px; cursor: pointer; box-shadow: 0 8px 24px rgba(108,99,255,0.5); display: flex; align-items: center; justify-content: center; }
+
+  /* Bottom nav */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: #1a1a2e; border-top: 1px solid #2a2a3e; display: flex; padding: 8px 0 20px; z-index: 100; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; padding: 6px; }
+  .nav-item .nav-icon { font-size: 22px; }
+  .nav-item .nav-label { font-size: 10px; color: #5a5a7a; font-weight: 600; }
+  .nav-item.active .nav-label { color: #6c63ff; }
+</style>
+</head>
+<body>
+
+<div id="flash"></div>
+<div id="toast"></div>
+<canvas id="canvas" style="display:none"></canvas>
+
+<!-- ===== HOME SCREEN ===== -->
+<div class="screen active" id="screen-home">
+  <div class="home-header">
+    <div class="app-logo">
+      <div class="app-icon">📄</div>
+      <div>
+        <div class="app-name">MS Scanner</div>
+        <div class="app-by">Khan Web Solutions</div>
+      </div>
+    </div>
+    <div class="app-tagline">Scan documents · Export JPEG & PDF</div>
+  </div>
+  <div class="home-body">
+    <button class="btn scan-btn-main" onclick="openCamera()">
+      <div class="icon-box">📷</div>
+      <div>
+        <div class="title">New Scan</div>
+        <div class="sub">Capture document with camera</div>
+      </div>
+      <div class="arrow">›</div>
+    </button>
+    <div class="grid2">
+      <button class="btn mini-card" onclick="showScreen('docs')">
+        <div class="icon">🗂️</div>
+        <div class="title">My Scans</div>
+        <div class="sub" id="scan-count-home">0 documents</div>
+      </button>
+      <button class="btn mini-card" onclick="showTip()">
+        <div class="icon">💡</div>
+        <div class="title">Scan Tips</div>
+        <div class="sub">Best results guide</div>
+      </button>
+    </div>
+    <div id="recent-section" style="display:none">
+      <div class="section-label">
+        <span>Recent</span>
+        <a onclick="showScreen('docs')">See All ›</a>
+      </div>
+      <div class="recent-row" id="recent-row"></div>
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <div class="nav-item active" onclick="showScreen('home')">
+      <div class="nav-icon">🏠</div><div class="nav-label">Home</div>
+    </div>
+    <div class="nav-item" onclick="openCamera()">
+      <div class="nav-icon">📷</div><div class="nav-label">Scan</div>
+    </div>
+    <div class="nav-item" onclick="showScreen('docs')">
+      <div class="nav-icon">🗂️</div><div class="nav-label">Docs</div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CAMERA SCREEN ===== -->
+<div class="screen" id="screen-camera">
+  <video id="video" playsinline autoplay muted></video>
+  <div class="cam-top">
+    <button class="btn back-btn" onclick="closeCamera()">‹</button>
+    <span class="cam-title">Document Scanner</span>
+  </div>
+  <div class="viewfinder">
+    <div class="vf-corner vf-tl"></div>
+    <div class="vf-corner vf-tr"></div>
+    <div class="vf-corner vf-bl"></div>
+    <div class="vf-corner vf-br"></div>
+    <div class="vf-hint" id="cam-hint">Align document within frame</div>
+  </div>
+  <div class="cam-controls">
+    <button class="btn cam-side-btn" onclick="showScreen('docs')">🗂️</button>
+    <button class="btn shutter disabled" id="shutter" onclick="capturePhoto()">
+      <div class="shutter-inner"></div>
+    </button>
+    <button class="btn cam-side-btn" id="torch-btn" onclick="toggleTorch()" style="opacity:0.5">🔦</button>
+  </div>
+</div>
+
+<!-- ===== PREVIEW SCREEN ===== -->
+<div class="screen" id="screen-preview">
+  <div class="preview-header">
+    <button class="btn back-btn" onclick="showScreen('camera'); openCamera()">‹</button>
+    <span class="preview-title">Edit & Export</span>
+  </div>
+  <div class="preview-img-wrap">
+    <img id="preview-img" src="" alt="scan">
+  </div>
+  <div class="filter-section">
+    <div class="filter-label">Filter</div>
+    <div class="filter-row" id="filter-row"></div>
+  </div>
+  <div class="adjust-section">
+    <div class="adjust-grid">
+      <div class="adjust-card">
+        <div class="adjust-top">
+          <span class="adjust-name">Brightness</span>
+          <span class="adjust-val" id="bright-val">100%</span>
+        </div>
+        <input type="range" min="50" max="200" value="100" id="bright-slider" oninput="updateAdjust()">
+      </div>
+      <div class="adjust-card">
+        <div class="adjust-top">
+          <span class="adjust-name">Contrast</span>
+          <span class="adjust-val" id="contrast-val">100%</span>
+        </div>
+        <input type="range" min="50" max="200" value="100" id="contrast-slider" oninput="updateAdjust()">
+      </div>
+    </div>
+  </div>
+  <div class="export-section">
+    <div class="export-row">
+      <button class="btn export-btn btn-jpeg" onclick="saveJpeg()">⬇️ Save JPEG</button>
+      <button class="btn export-btn btn-pdf"  onclick="savePDF()">⬇️ Save PDF</button>
+    </div>
+    <button class="btn btn-save" onclick="saveToCollection()">✅ Save to Collection</button>
+    <button class="btn btn-retake" onclick="openCamera()">🔄 Retake</button>
+  </div>
+</div>
+
+<!-- ===== DOCS SCREEN ===== -->
+<div class="screen" id="screen-docs">
+  <div class="docs-header">
+    <div class="docs-title-row">
+      <button class="btn back-btn" onclick="showScreen('home')">‹</button>
+      <span style="font-family:'Syne',sans-serif;font-weight:800;font-size:20px">My Scans</span>
+      <span class="docs-count" id="docs-count">0</span>
+    </div>
+  </div>
+  <div class="docs-list" id="docs-list">
+    <div class="empty-state">
+      <div class="emoji">📄</div>
+      <div class="msg">No scans yet</div>
+      <div class="sub">Tap New Scan to get started</div>
+      <button class="btn start-btn" onclick="openCamera()">Start Scanning</button>
+    </div>
+  </div>
+  <button class="fab btn" onclick="openCamera()">📷</button>
+</div>
+
+<script>
+// ===================== STATE =====================
+let scans = [];
+let currentCapture = null;
+let activeFilter = 0;
+let stream = null;
+let torchOn = false;
+
+const FILTERS = [
+  { label: "Original",  css: "" },
+  { label: "B&W Doc",   css: "grayscale(100%) contrast(150%)" },
+  { label: "Enhanced",  css: "contrast(130%) brightness(110%) saturate(0.8)" },
+  { label: "Vivid",     css: "saturate(1.4) contrast(120%)" },
+  { label: "Dark Ink",  css: "grayscale(100%) contrast(200%) brightness(90%)" },
+];
+
+// ===================== SCREEN NAV =====================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  if (id === 'home') updateHomeUI();
+  if (id === 'docs') renderDocs();
+}
+
+// ===================== TOAST =====================
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show' + (type === 'error' ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 2500);
+}
+
+// ===================== CAMERA =====================
+async function openCamera() {
+  showScreen('camera');
+  document.getElementById('shutter').classList.add('disabled');
+  document.getElementById('cam-hint').textContent = 'Starting camera…';
+  try {
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    video.onloadedmetadata = () => {
+      video.play();
+      document.getElementById('shutter').classList.remove('disabled');
+      document.getElementById('cam-hint').textContent = 'Align document within frame';
+    };
+  } catch (e) {
+    document.getElementById('cam-hint').textContent = '⚠️ Camera permission denied. Please allow access.';
+    showToast('Camera access denied', 'error');
+  }
+}
+
+function closeCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  showScreen('home');
+}
+
+async function toggleTorch() {
+  if (!stream) return;
+  const track = stream.getVideoTracks()[0];
+  if (!track) return;
+  try {
+    torchOn = !torchOn;
+    await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+    document.getElementById('torch-btn').style.opacity = torchOn ? '1' : '0.5';
+  } catch(e) { showToast('Torch not supported', 'error'); }
+}
+
+// ===================== CAPTURE =====================
+function capturePhoto() {
+  const shutter = document.getElementById('shutter');
+  if (shutter.classList.contains('disabled')) return;
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  // Flash
+  const flash = document.getElementById('flash');
+  flash.style.opacity = '1';
+  setTimeout(() => flash.style.opacity = '0', 150);
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0);
+  currentCapture = canvas.toDataURL('image/jpeg', 0.95);
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  activeFilter = 0;
+  document.getElementById('bright-slider').value = 100;
+  document.getElementById('contrast-slider').value = 100;
+  document.getElementById('bright-val').textContent = '100%';
+  document.getElementById('contrast-val').textContent = '100%';
+  buildFilterChips();
+  applyPreviewFilter();
+  document.getElementById('preview-img').src = currentCapture;
+  showScreen('preview');
+}
+
+// ===================== FILTERS =====================
+function buildFilterChips() {
+  const row = document.getElementById('filter-row');
+  row.innerHTML = '';
+  FILTERS.forEach((f, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn filter-chip' + (i === activeFilter ? ' active' : '');
+    btn.textContent = f.label;
+    btn.onclick = () => { activeFilter = i; buildFilterChips(); applyPreviewFilter(); };
+    row.appendChild(btn);
+  });
+}
+
+function getFilterCSS() {
+  const b = document.getElementById('bright-slider').value;
+  const c = document.getElementById('contrast-slider').value;
+  const base = FILTERS[activeFilter].css;
+  return (base ? base + ' ' : '') + `brightness(${b}%) contrast(${c}%)`;
+}
+
+function applyPreviewFilter() {
+  document.getElementById('preview-img').style.filter = getFilterCSS();
+}
+
+function updateAdjust() {
+  document.getElementById('bright-val').textContent = document.getElementById('bright-slider').value + '%';
+  document.getElementById('contrast-val').textContent = document.getElementById('contrast-slider').value + '%';
+  applyPreviewFilter();
+}
+
+// ===================== PROCESSED CANVAS =====================
+function getProcessedCanvas() {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.filter = getFilterCSS();
+      ctx.drawImage(img, 0, 0);
+      resolve(c);
+    };
+    img.src = currentCapture;
+  });
+}
+
+// ===================== JPEG EXPORT =====================
+async function saveJpeg() {
+  const c = await getProcessedCanvas();
+  const a = document.createElement('a');
+  a.download = 'MS_Scan_' + Date.now() + '.jpg';
+  a.href = c.toDataURL('image/jpeg', 0.92);
+  a.click();
+  showToast('JPEG saved!');
+}
+
+// ===================== PDF EXPORT =====================
+async function savePDF() {
+  const c = await getProcessedCanvas();
+  const pdfBytes = buildPDF(c);
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = 'MS_Scan_' + Date.now() + '.pdf';
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  showToast('PDF saved!');
+}
+
+function buildPDF(canvas) {
+  const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+  const b64 = jpegDataUrl.split(',')[1];
+  const raw = atob(b64);
+  const imgBytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) imgBytes[i] = raw.charCodeAt(i);
+
+  const PW = 595, PH = Math.round((canvas.height / canvas.width) * PW);
+  const enc = new TextEncoder();
+
+  const contentStr = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+  const obj = [
+    `1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n`,
+    `2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n`,
+    `3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Contents 4 0 R/Resources<</XObject<</Im0 5 0 R>>>>>>\nendobj\n`,
+    `4 0 obj\n<</Length ${contentStr.length}>>\nstream\n${contentStr}\nendstream\nendobj\n`,
+  ];
+  const obj5h = `5 0 obj\n<</Type/XObject/Subtype/Image/Width ${PW}/Height ${PH}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${imgBytes.length}>>\nstream\n`;
+  const obj5f = `\nendstream\nendobj\n`;
+
+  const header = enc.encode('%PDF-1.4\n');
+  const parts = obj.map(o => enc.encode(o));
+  const o5h = enc.encode(obj5h);
+  const o5f = enc.encode(obj5f);
+
+  const offsets = [];
+  let pos = header.length;
+  parts.forEach(p => { offsets.push(pos); pos += p.length; });
+  offsets.push(pos); // obj5
+
+  const xrefPos = pos + o5h.length + imgBytes.length + o5f.length;
+  const pad = n => String(n).padStart(10, '0');
+  const xref = [
+    `xref\n0 6`,
+    `0000000000 65535 f `,
+    ...offsets.map(o => `${pad(o)} 00000 n `)
+  ].join('\n') + `\ntrailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xrefPos}\n%%EOF`;
+
+  const xrefBytes = enc.encode(xref);
+  const total = header.length + parts.reduce((s, p) => s + p.length, 0) + o5h.length + imgBytes.length + o5f.length + xrefBytes.length;
+  const result = new Uint8Array(total);
+  let off = 0;
+  const write = b => { result.set(b, off); off += b.length; };
+  write(header); parts.forEach(write); write(o5h); write(imgBytes); write(o5f); write(xrefBytes);
+  return result;
+}
+
+// ===================== COLLECTION =====================
+async function saveToCollection() {
+  const c = await getProcessedCanvas();
+  const thumb = c.toDataURL('image/jpeg', 0.4);
+  const full  = c.toDataURL('image/jpeg', 0.88);
+  scans.unshift({ id: Date.now(), name: 'Scan ' + (scans.length + 1), thumb, full, date: new Date() });
+  updateHomeUI();
+  showToast('Saved to collection!');
+  showScreen('home');
+}
+
+// ===================== HOME UI =====================
+function updateHomeUI() {
+  document.getElementById('scan-count-home').textContent = scans.length + ' document' + (scans.length !== 1 ? 's' : '');
+  const recent = document.getElementById('recent-section');
+  const row = document.getElementById('recent-row');
+  if (scans.length === 0) { recent.style.display = 'none'; return; }
+  recent.style.display = 'block';
+  row.innerHTML = '';
+  scans.slice(0, 6).forEach(s => {
+    const d = document.createElement('div');
+    d.className = 'recent-thumb';
+    d.onclick = () => openScanPreview(s);
+    d.innerHTML = `<img src="${s.thumb}"><span>${s.name}</span>`;
+    row.appendChild(d);
+  });
+}
+
+// ===================== DOCS UI =====================
+function renderDocs() {
+  document.getElementById('docs-count').textContent = scans.length;
+  const list = document.getElementById('docs-list');
+  if (scans.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="emoji">📄</div><div class="msg">No scans yet</div><div class="sub">Tap New Scan to get started</div><button class="btn start-btn" onclick="openCamera()">Start Scanning</button></div>`;
+    return;
+  }
+  list.innerHTML = '';
+  scans.forEach(s => {
+    const fmt = s.date.toLocaleDateString() + ' · ' + s.date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const card = document.createElement('div');
+    card.className = 'doc-card';
+    card.innerHTML = `
+      <div class="doc-thumb"><img src="${s.thumb}"></div>
+      <div class="doc-info">
+        <div class="doc-name">${s.name}</div>
+        <div class="doc-date">${fmt}</div>
+        <div class="doc-actions">
+          <button class="btn doc-action-btn btn-dl-jpeg" onclick="dlScan(${s.id},'jpeg')">JPEG</button>
+          <button class="btn doc-action-btn btn-dl-pdf"  onclick="dlScan(${s.id},'pdf')">PDF</button>
+          <button class="btn doc-action-btn btn-dl-edit" onclick="openScanPreview(getScan(${s.id}))">Edit</button>
+        </div>
+      </div>
+      <button class="btn doc-del" onclick="deleteScan(${s.id})">✕</button>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function getScan(id) { return scans.find(s => s.id === id); }
+
+function openScanPreview(s) {
+  currentCapture = s.full;
+  activeFilter = 0;
+  document.getElementById('bright-slider').value = 100;
+  document.getElementById('contrast-slider').value = 100;
+  document.getElementById('bright-val').textContent = '100%';
+  document.getElementById('contrast-val').textContent = '100%';
+  buildFilterChips();
+  document.getElementById('preview-img').src = s.full;
+  document.getElementById('preview-img').style.filter = '';
+  showScreen('preview');
+}
+
+function deleteScan(id) {
+  scans = scans.filter(s => s.id !== id);
+  renderDocs();
+  updateHomeUI();
+  showToast('Deleted', 'error');
+}
+
+function dlScan(id, type) {
+  const s = getScan(id);
+  if (!s) return;
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    c.getContext('2d').drawImage(img, 0, 0);
+    if (type === 'jpeg') {
+      const a = document.createElement('a');
+      a.download = s.name + '.jpg';
+      a.href = c.toDataURL('image/jpeg', 0.92);
+      a.click();
+      showToast('JPEG downloaded!');
+    } else {
+      const pdf = buildPDF(c);
+      const blob = new Blob([pdf], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = s.name + '.pdf';
+      a.href = url;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      showToast('PDF downloaded!');
+    }
+  };
+  img.src = s.full;
+}
+
+// ===================== TIPS =====================
+function showTip() {
+  const tips = [
+    '💡 Good lighting = better scan quality',
+    '📐 Keep camera parallel to document',
+    '🤚 Hold steady when capturing',
+    '☀️ Avoid shadows on the document',
+    '🔳 Use B&W Doc filter for text documents',
+  ];
+  showToast(tips[Math.floor(Math.random() * tips.length)]);
+}
+
+// Init
+buildFilterChips();
+updateHomeUI();
+</script>
+</body>
+</html>
